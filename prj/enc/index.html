@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebCodecs Support Checker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f0e8;
+      --surface: #fffdf9;
+      --ink: #1c1916;
+      --muted: #5f584f;
+      --line: #e4ddd2;
+      --accent: #0b5f59;
+      --accent-ink: #ffffff;
+      --decoder: #1e4d86;
+      --yes: #0b6636;
+      --yes-bg: #e3f6ea;
+      --no: #8f1d1a;
+      --no-bg: #fdeceb;
+      --err: #7a4d00;
+      --err-bg: #fff3d6;
+      --pending: #5f584f;
+      --row: #f7f3ec;
+      --shadow: 0 1px 0 rgba(28, 25, 22, 0.04);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #12110f;
+        --surface: #1c1b18;
+        --ink: #f6f1e8;
+        --muted: #c4bbae;
+        --line: #3a362f;
+        --accent: #6fd0c6;
+        --accent-ink: #10211f;
+        --decoder: #9ec0ea;
+        --yes: #8ee0b0;
+        --yes-bg: #163226;
+        --no: #ffb8b2;
+        --no-bg: #3c201e;
+        --err: #f2d08a;
+        --err-bg: #332b16;
+        --pending: #c4bbae;
+        --row: #26231e;
+        --shadow: none;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top / 100% 4px no-repeat,
+        var(--bg);
+      color: var(--ink);
+      font-family: system-ui, "Segoe UI", sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    .skip {
+      position: absolute;
+      left: 0.75rem;
+      top: -4rem;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 0.4rem 0.7rem;
+      border-radius: 6px;
+      z-index: 2;
+    }
+
+    .skip:focus { top: 0.75rem; }
+
+    .wrap {
+      width: min(72rem, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 2.25rem 0 3.5rem;
+    }
+
+    .eyebrow {
+      margin: 0 0 0.35rem;
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 0.7rem;
+      font-size: clamp(1.85rem, 3vw, 2.45rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    .lede {
+      max-width: 44rem;
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .panel {
+      margin-top: 1.4rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .run {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem 1.5rem;
+      padding: 1rem 1.1rem;
+    }
+
+    .run dl {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      gap: 0.35rem 0.75rem;
+      margin: 0;
+      min-width: min(100%, 28rem);
+      flex: 1 1 24rem;
+    }
+
+    .run dt {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .run dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font: inherit;
+      font-weight: 700;
+      padding: 0.6rem 1.05rem;
+      cursor: pointer;
+    }
+
+    button:hover { filter: brightness(1.08); }
+
+    button:focus-visible,
+    .skip:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      cursor: progress;
+      filter: none;
+      opacity: 0.62;
+    }
+
+    .banner,
+    .warning {
+      padding: 0.95rem 1.1rem;
+    }
+
+    .banner {
+      border-color: var(--err);
+      background: var(--err-bg);
+      color: var(--ink);
+    }
+
+    .warning h2 { margin-bottom: 0.35rem; }
+
+    .warning p,
+    .section-note,
+    .api-missing {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+    }
+
+    .warning p { color: var(--ink); }
+
+    #results { margin-top: 1.4rem; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin: 0.8rem 0 0;
+    }
+
+    .summary div {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.85rem 1rem 0.95rem;
+    }
+
+    .summary dt {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .summary dd { margin: 0.3rem 0 0; }
+
+    .count {
+      display: block;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .unit {
+      display: block;
+      margin-top: 0.2rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .progress { margin: 0.85rem 0 0; }
+
+    .block { margin-top: 1rem; padding: 1rem 1rem 0.4rem; }
+
+    .block-encoder { box-shadow: inset 3px 0 0 var(--accent), var(--shadow); }
+
+    .block-decoder { box-shadow: inset 3px 0 0 var(--decoder), var(--shadow); }
+
+    .section-head { padding-left: 0.35rem; }
+
+    .table-scroll {
+      margin-top: 0.85rem;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 46rem;
+    }
+
+    .block-audio table { min-width: 36rem; }
+
+    th,
+    td {
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    thead th {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    tbody th {
+      font-weight: 600;
+      text-align: left;
+    }
+
+    tbody tr:hover td,
+    tbody tr:hover th { background: var(--row); }
+
+    code {
+      font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.86em;
+    }
+
+    .cell-notes {
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-width: 12rem;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .status-yes { background: var(--yes-bg); color: var(--yes); }
+    .status-no { background: var(--no-bg); color: var(--no); }
+    .status-error { background: var(--err-bg); color: var(--err); }
+
+    .status-pending {
+      background: transparent;
+      color: var(--pending);
+      border: 1px solid var(--line);
+      font-weight: 600;
+    }
+
+    .status-pending .status-icon { animation: blink 1.1s ease-in-out infinite; }
+
+    @keyframes blink {
+      50% { opacity: 0.3; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-pending .status-icon { animation: none; }
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 860px) {
+      .summary { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .wrap { width: min(72rem, calc(100% - 1.25rem)); }
+      .run { align-items: stretch; }
+      .run dl { grid-template-columns: 1fr; gap: 0.15rem; }
+      .run button { align-self: flex-start; }
+    }
+
+    @media (max-width: 420px) {
+      .summary { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#results">Skip to results</a>
+  <main class="wrap">
+    <header>
+      <p class="eyebrow">Browser API diagnostic</p>
+      <h1>WebCodecs support checker</h1>
+      <p class="lede">
+        WebCodecs encodes and decodes audio and video frames in the browser, one frame at a time.
+        This page asks this browser which common codec configurations it accepts for encoding and for decoding.
+        The answer is specific to this browser, this version, this operating system, and sometimes this GPU.
+        The check queries support only and leaves media bytes untouched.
+      </p>
+      <noscript>
+        <p>This checker needs JavaScript to query the WebCodecs API.</p>
+      </noscript>
+    </header>
+
+    <section class="panel run" aria-labelledby="run-heading">
+      <h2 id="run-heading" class="sr-only">This test</h2>
+      <dl>
+        <dt>Browser</dt>
+        <dd id="user-agent">Collecting user agent…</dd>
+        <dt>Last tested</dt>
+        <dd><time id="tested-at">Not yet</time></dd>
+      </dl>
+      <button type="button" id="retest">Re-test</button>
+    </section>
+
+    <div id="banner" class="panel banner" hidden role="alert"></div>
+
+    <section id="unsupported" class="panel warning" hidden>
+      <h2>WebCodecs is not available</h2>
+      <p id="unsupported-text"></p>
+    </section>
+
+    <div id="results" hidden>
+      <section aria-labelledby="summary-heading">
+        <h2 id="summary-heading">Summary</h2>
+        <dl class="summary">
+          <div>
+            <dt>Video encoders</dt>
+            <dd>
+              <span class="count" id="count-videoEncoder">—</span>
+              <span class="unit" id="unit-videoEncoder"></span>
+            </dd>
+          </div>
+          <div>
+            <dt>Video decoders</dt>
+            <dd>
+              <span class="count" id="count-videoDecoder">—</span>
+              <span class="unit" id="unit-videoDecoder"></span>
+            </dd>
+          </div>
+          <div>
+            <dt>Audio encoders</dt>
+            <dd>
+              <span class="count" id="count-audioEncoder">—</span>
+              <span class="unit" id="unit-audioEncoder"></span>
+            </dd>
+          </div>
+          <div>
+            <dt>Audio decoders</dt>
+            <dd>
+              <span class="count" id="count-audioDecoder">—</span>
+              <span class="unit" id="unit-audioDecoder"></span>
+            </dd>
+          </div>
+        </dl>
+        <p id="progress" class="progress">Waiting to start.</p>
+        <p class="section-note">Yes means <code>isConfigSupported()</code> accepted the configuration. No means it did not. Error means the check failed before a yes or no.</p>
+        <p id="summary-errors" class="section-note" hidden></p>
+      </section>
+
+      <section id="video-encoders" class="panel block block-encoder" aria-labelledby="video-encoders-heading">
+        <div class="section-head">
+          <h2 id="video-encoders-heading">Video Encoders</h2>
+          <p class="section-note">1280×720, 2 Mbps, 30 fps. Supported is yes when either hardware or software acceleration is accepted.</p>
+          <p class="api-missing" hidden></p>
+        </div>
+        <div class="table-scroll">
+          <table aria-labelledby="video-encoders-heading">
+            <thead>
+              <tr>
+                <th scope="col">Codec</th>
+                <th scope="col">Codec string</th>
+                <th scope="col">Supported</th>
+                <th scope="col">Hardware</th>
+                <th scope="col">Software</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="video-decoders" class="panel block block-decoder" aria-labelledby="video-decoders-heading">
+        <div class="section-head">
+          <h2 id="video-decoders-heading">Video Decoders</h2>
+          <p class="section-note">1280×720. Supported is yes when either hardware or software acceleration is accepted.</p>
+          <p class="api-missing" hidden></p>
+        </div>
+        <div class="table-scroll">
+          <table aria-labelledby="video-decoders-heading">
+            <thead>
+              <tr>
+                <th scope="col">Codec</th>
+                <th scope="col">Codec string</th>
+                <th scope="col">Supported</th>
+                <th scope="col">Hardware</th>
+                <th scope="col">Software</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="audio-encoders" class="panel block block-encoder block-audio" aria-labelledby="audio-encoders-heading">
+        <div class="section-head">
+          <h2 id="audio-encoders-heading">Audio Encoders</h2>
+          <p class="section-note">48 kHz stereo. Compressed codecs are checked at 128 kbps. PCM is checked without a bitrate.</p>
+          <p class="api-missing" hidden></p>
+        </div>
+        <div class="table-scroll">
+          <table aria-labelledby="audio-encoders-heading">
+            <thead>
+              <tr>
+                <th scope="col">Codec</th>
+                <th scope="col">Codec string</th>
+                <th scope="col">Supported</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="audio-decoders" class="panel block block-decoder block-audio" aria-labelledby="audio-decoders-heading">
+        <div class="section-head">
+          <h2 id="audio-decoders-heading">Audio Decoders</h2>
+          <p class="section-note">48 kHz stereo, with no codec-private description attached.</p>
+          <p class="api-missing" hidden></p>
+        </div>
+        <div class="table-scroll">
+          <table aria-labelledby="audio-decoders-heading">
+            <thead>
+              <tr>
+                <th scope="col">Codec</th>
+                <th scope="col">Codec string</th>
+                <th scope="col">Supported</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </main>
+
+  <script>
+    /*
+     * Codec list
+     * Video strings are fully qualified WebCodecs codec strings: AVC profile/level,
+     * VP8, VP9 profile 0 level 4.0 8-bit 4:2:0, AV1 Main level 4.0 8-bit, and HEVC
+     * Main level 3.1. Audio strings are the registry names. Vorbis is optional in
+     * the spec and included so the page covers it. MP3 is included because decode
+     * support is common and encode support is not.
+     *
+     * Testing approach
+     * Each row calls the matching isConfigSupported() and does not construct an
+     * encoder, decoder, or media frame. Video uses 1280×720, 2 Mbps, and 30 fps.
+     * Video rows query prefer-hardware and prefer-software; Supported is yes when
+     * either preference is accepted. Audio uses 48 kHz stereo, plus 128 kbps for
+     * compressed encoders. A pool of four codec rows runs at a time. A check that
+     * hangs is treated as an error after eight seconds. Rejections are shown in Notes.
+     */
+    const SUPPORT_TIMEOUT_MS = 8000;
+    const POOL_SIZE = 4;
+
+    const VIDEO_CODECS = [
+      { name: "H.264 Baseline", codec: "avc1.42001f", note: "Baseline profile, level 3.1." },
+      { name: "H.264 Main", codec: "avc1.4d0034", note: "Main profile, level 5.2." },
+      { name: "H.264 High", codec: "avc1.640028", note: "High profile, level 4.0." },
+      { name: "VP8", codec: "vp8", note: "" },
+      { name: "VP9", codec: "vp09.00.40.08.00", note: "Profile 0, level 4.0, 8-bit 4:2:0." },
+      { name: "AV1", codec: "av01.0.04M.08", note: "Main profile, level 4.0, 8-bit." },
+      { name: "HEVC / H.265", codec: "hvc1.1.6.L93.B0", note: "Main profile, level 3.1." },
+    ];
+
+    const AUDIO_CODECS = [
+      { name: "Opus", codec: "opus", note: "" },
+      { name: "AAC-LC", codec: "mp4a.40.2", note: "" },
+      { name: "FLAC", codec: "flac", note: "" },
+      { name: "MP3", codec: "mp3", note: "Most browsers decode MP3 and do not encode it." },
+      { name: "PCM (float32)", codec: "pcm-f32", note: "32-bit float." },
+      { name: "Vorbis", codec: "vorbis", note: "Optional codec in this check." },
+    ];
+
+    const SECTIONS = [
+      { key: "videoEncoder", id: "video-encoders", api: "VideoEncoder", kind: "video", codecs: VIDEO_CODECS },
+      { key: "videoDecoder", id: "video-decoders", api: "VideoDecoder", kind: "video", codecs: VIDEO_CODECS },
+      { key: "audioEncoder", id: "audio-encoders", api: "AudioEncoder", kind: "audio", codecs: AUDIO_CODECS },
+      { key: "audioDecoder", id: "audio-decoders", api: "AudioDecoder", kind: "audio", codecs: AUDIO_CODECS },
+    ];
+
+    const STATUS_LABEL = {
+      pending: "Checking",
+      yes: "Yes",
+      no: "No",
+      error: "Error",
+    };
+
+    const STATUS_ICON = {
+      pending: "·",
+      yes: "✓",
+      no: "✕",
+      error: "!",
+    };
+
+    let currentRun = 0;
+    let apis = {};
+    const results = {
+      videoEncoder: new Map(),
+      videoDecoder: new Map(),
+      audioEncoder: new Map(),
+      audioDecoder: new Map(),
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function detectApis() {
+      const found = {};
+      for (const section of SECTIONS) {
+        const ctor = globalThis[section.api];
+        found[section.key] = typeof ctor === "function" && typeof ctor.isConfigSupported === "function";
+      }
+      return found;
+    }
+
+    function unsupportedMessage() {
+      if (!window.isSecureContext) {
+        return "WebCodecs is only exposed in a secure context (HTTPS, or http://localhost). This page is not in a secure context, so the browser hides VideoEncoder, VideoDecoder, AudioEncoder, and AudioDecoder.";
+      }
+      return "This browser does not provide VideoEncoder, VideoDecoder, AudioEncoder, or AudioDecoder. A current Chrome or Edge, Safari 16.4 or newer, or Firefox 130 or newer can run this check.";
+    }
+
+    function withTimeout(promise, ms) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error("No response after " + ms + " ms"));
+        }, ms);
+        promise.then(
+          (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          (error) => {
+            clearTimeout(timer);
+            reject(error);
+          }
+        );
+      });
+    }
+
+    async function querySupport(invoke) {
+      try {
+        const result = await withTimeout(invoke(), SUPPORT_TIMEOUT_MS);
+        return { supported: Boolean(result && result.supported), error: null };
+      } catch (error) {
+        const message = error && error.message ? String(error.message) : String(error);
+        return { supported: false, error: message };
+      }
+    }
+
+    function videoConfig(kind, codec, hardwareAcceleration) {
+      if (kind === "videoEncoder") {
+        return {
+          codec,
+          width: 1280,
+          height: 720,
+          bitrate: 2_000_000,
+          framerate: 30,
+          hardwareAcceleration,
+        };
+      }
+      return {
+        codec,
+        codedWidth: 1280,
+        codedHeight: 720,
+        hardwareAcceleration,
+      };
+    }
+
+    async function testVideo(sectionKey, codec) {
+      const ctor = globalThis[sectionKey === "videoEncoder" ? "VideoEncoder" : "VideoDecoder"];
+      const modes = ["prefer-hardware", "prefer-software"];
+      const checked = await Promise.all(modes.map(async (hardwareAcceleration) => {
+        const outcome = await querySupport(() => ctor.isConfigSupported(
+          videoConfig(sectionKey, codec, hardwareAcceleration)
+        ));
+        return { hardwareAcceleration, ...outcome };
+      }));
+      const hw = checked[0];
+      const sw = checked[1];
+      let status = "no";
+      if (hw.supported || sw.supported) status = "yes";
+      else if (hw.error || sw.error) status = "error";
+      return {
+        status,
+        hw: hw.error ? "error" : hw.supported ? "yes" : "no",
+        sw: sw.error ? "error" : sw.supported ? "yes" : "no",
+        errors: accelErrors(hw, sw),
+      };
+    }
+
+    function accelErrors(hw, sw) {
+      if (hw.error && sw.error && hw.error === sw.error) return [hw.error];
+      const lines = [];
+      if (hw.error) lines.push("Hardware: " + hw.error);
+      if (sw.error) lines.push("Software: " + sw.error);
+      return lines;
+    }
+
+    async function testAudio(sectionKey, codec) {
+      const ctor = globalThis[sectionKey === "audioEncoder" ? "AudioEncoder" : "AudioDecoder"];
+      const config = {
+        codec,
+        sampleRate: 48000,
+        numberOfChannels: 2,
+      };
+      if (sectionKey === "audioEncoder" && codec !== "pcm-f32") {
+        config.bitrate = 128_000;
+      }
+      const outcome = await querySupport(() => ctor.isConfigSupported(config));
+      return {
+        status: outcome.error ? "error" : outcome.supported ? "yes" : "no",
+        hw: null,
+        sw: null,
+        errors: outcome.error ? [outcome.error] : [],
+      };
+    }
+
+    function statusNode(kind) {
+      const span = document.createElement("span");
+      span.className = "status status-" + kind;
+      const icon = document.createElement("span");
+      icon.className = "status-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = STATUS_ICON[kind];
+      const label = document.createElement("span");
+      label.textContent = STATUS_LABEL[kind];
+      span.append(icon, label);
+      return span;
+    }
+
+    function setStatus(cell, kind) {
+      cell.replaceChildren(statusNode(kind));
+    }
+
+    function findRow(sectionId, codec) {
+      const rows = document.querySelectorAll("#" + sectionId + " tbody tr");
+      for (const row of rows) {
+        if (row.dataset.codec === codec) return row;
+      }
+      return null;
+    }
+
+    function fillPending(section) {
+      const tbody = document.querySelector("#" + section.id + " tbody");
+      tbody.replaceChildren();
+      for (const entry of section.codecs) {
+        const row = document.createElement("tr");
+        row.dataset.codec = entry.codec;
+
+        const name = document.createElement("th");
+        name.scope = "row";
+        name.textContent = entry.name;
+
+        const codecCell = document.createElement("td");
+        const code = document.createElement("code");
+        code.textContent = entry.codec;
+        codecCell.append(code);
+
+        const supported = document.createElement("td");
+        supported.className = "cell-supported";
+        supported.append(statusNode("pending"));
+
+        row.append(name, codecCell, supported);
+
+        if (section.kind === "video") {
+          const hw = document.createElement("td");
+          hw.className = "cell-hw";
+          hw.append(statusNode("pending"));
+          const sw = document.createElement("td");
+          sw.className = "cell-sw";
+          sw.append(statusNode("pending"));
+          row.append(hw, sw);
+        }
+
+        const notes = document.createElement("td");
+        notes.className = "cell-notes";
+        notes.textContent = entry.note;
+        row.append(notes);
+        tbody.append(row);
+      }
+    }
+
+    function prepareSections() {
+      for (const section of SECTIONS) {
+        const root = $(section.id);
+        const missing = root.querySelector(".api-missing");
+        const tableWrap = root.querySelector(".table-scroll");
+        if (!apis[section.key]) {
+          missing.hidden = false;
+          missing.textContent = section.api + " is not available in this browser, so these codecs were not tested.";
+          tableWrap.hidden = true;
+          continue;
+        }
+        missing.hidden = true;
+        tableWrap.hidden = false;
+        fillPending(section);
+      }
+    }
+
+    function resetResults() {
+      for (const section of SECTIONS) {
+        results[section.key] = new Map();
+        if (!apis[section.key]) continue;
+        for (const entry of section.codecs) {
+          results[section.key].set(entry.codec, { status: "pending", hw: null, sw: null, errors: [] });
+        }
+      }
+    }
+
+    function paintRow(section, entry, outcome) {
+      results[section.key].set(entry.codec, outcome);
+      const row = findRow(section.id, entry.codec);
+      if (!row) return;
+      setStatus(row.querySelector(".cell-supported"), outcome.status);
+      if (section.kind === "video") {
+        setStatus(row.querySelector(".cell-hw"), outcome.hw);
+        setStatus(row.querySelector(".cell-sw"), outcome.sw);
+      }
+      const notes = [];
+      if (entry.note) notes.push(entry.note);
+      for (const error of outcome.errors) notes.push(error);
+      row.querySelector(".cell-notes").textContent = notes.join(" ");
+    }
+
+    function renderSummary() {
+      for (const section of SECTIONS) {
+        const count = $("count-" + section.key);
+        const unit = $("unit-" + section.key);
+        if (!apis[section.key]) {
+          count.textContent = "Unavailable";
+          unit.textContent = "API missing";
+          continue;
+        }
+        const rows = [...results[section.key].values()];
+        const yes = rows.filter((row) => row.status === "yes").length;
+        const done = rows.filter((row) => row.status !== "pending").length;
+        count.textContent = yes + " of " + section.codecs.length;
+        unit.textContent = done === section.codecs.length ? "supported" : "supported so far";
+      }
+    }
+
+    function counts() {
+      let done = 0;
+      let total = 0;
+      let errors = 0;
+      for (const section of SECTIONS) {
+        if (!apis[section.key]) continue;
+        total += section.codecs.length;
+        for (const row of results[section.key].values()) {
+          if (row.status !== "pending") done += 1;
+          if (row.status === "error") errors += 1;
+        }
+      }
+      return { done, total, errors };
+    }
+
+    function renderProgress() {
+      const progress = $("progress");
+      const { done, total } = counts();
+      if (total === 0) {
+        progress.textContent = "No codecs were tested.";
+        return;
+      }
+      progress.textContent = "Checked " + done + " of " + total + ".";
+    }
+
+    function renderErrorLine() {
+      const line = $("summary-errors");
+      const { done, total, errors } = counts();
+      if (done !== total || errors === 0) {
+        line.hidden = true;
+        line.textContent = "";
+        return;
+      }
+      line.hidden = false;
+      line.textContent = errors === 1
+        ? "1 check failed before the browser returned a support result. The notes column has the message."
+        : errors + " checks failed before the browser returned a support result. The notes column has the messages.";
+    }
+
+    function announcement() {
+      const parts = ["Test finished."];
+      for (const section of SECTIONS) {
+        const label = $(section.id + "-heading").textContent;
+        if (!apis[section.key]) {
+          parts.push(label + " unavailable.");
+          continue;
+        }
+        const yes = [...results[section.key].values()].filter((row) => row.status === "yes").length;
+        parts.push(label + " " + yes + " of " + section.codecs.length + " supported.");
+      }
+      const { errors } = counts();
+      if (errors > 0) {
+        parts.push(errors === 1 ? "1 check returned an error." : errors + " checks returned an error.");
+      }
+      return parts.join(" ");
+    }
+
+    function stamp(date) {
+      const node = $("tested-at");
+      node.dateTime = date.toISOString();
+      node.textContent = new Intl.DateTimeFormat(undefined, {
+        dateStyle: "medium",
+        timeStyle: "long",
+      }).format(date);
+    }
+
+    function showBanner(text) {
+      const banner = $("banner");
+      banner.hidden = false;
+      banner.textContent = text;
+    }
+
+    function hideBanner() {
+      const banner = $("banner");
+      banner.hidden = true;
+      banner.textContent = "";
+    }
+
+    function messageOf(error) {
+      if (error && error.message) return String(error.message);
+      return String(error);
+    }
+
+    async function mapPool(items, limit, fn) {
+      const queue = items.slice();
+      async function worker() {
+        while (queue.length) {
+          const item = queue.shift();
+          await fn(item);
+        }
+      }
+      const workers = Math.min(limit, items.length);
+      await Promise.all(Array.from({ length: workers }, () => worker()));
+    }
+
+    async function runChecks(runId) {
+      hideBanner();
+      apis = detectApis();
+      $("user-agent").textContent = navigator.userAgent || "Not provided";
+
+      const any = SECTIONS.some((section) => apis[section.key]);
+      if (!any) {
+        $("unsupported-text").textContent = unsupportedMessage();
+        $("unsupported").hidden = false;
+        $("results").hidden = true;
+        stamp(new Date());
+        $("live").textContent = $("unsupported-text").textContent;
+        return;
+      }
+
+      $("unsupported").hidden = true;
+      $("results").hidden = false;
+      resetResults();
+      prepareSections();
+      renderSummary();
+      renderProgress();
+      renderErrorLine();
+      $("live").textContent = "Testing codec support.";
+
+      const tasks = [];
+      for (const section of SECTIONS) {
+        if (!apis[section.key]) continue;
+        for (const entry of section.codecs) {
+          tasks.push({ section, entry });
+        }
+      }
+
+      await mapPool(tasks, POOL_SIZE, async (task) => {
+        let outcome;
+        try {
+          outcome = task.section.kind === "video"
+            ? await testVideo(task.section.key, task.entry.codec)
+            : await testAudio(task.section.key, task.entry.codec);
+        } catch (error) {
+          outcome = {
+            status: "error",
+            hw: task.section.kind === "video" ? "error" : null,
+            sw: task.section.kind === "video" ? "error" : null,
+            errors: [messageOf(error)],
+          };
+        }
+        if (runId !== currentRun) return;
+        paintRow(task.section, task.entry, outcome);
+        renderSummary();
+        renderProgress();
+        renderErrorLine();
+      });
+
+      if (runId !== currentRun) return;
+      stamp(new Date());
+      renderSummary();
+      renderProgress();
+      renderErrorLine();
+      $("live").textContent = announcement();
+    }
+
+    async function startRun() {
+      const runId = ++currentRun;
+      const button = $("retest");
+      button.disabled = true;
+      button.textContent = "Testing…";
+      $("results").setAttribute("aria-busy", "true");
+      const testedAt = $("tested-at");
+      testedAt.textContent = "Testing…";
+      testedAt.removeAttribute("datetime");
+      try {
+        await runChecks(runId);
+      } catch (error) {
+        if (runId !== currentRun) return;
+        showBanner(messageOf(error));
+        $("live").textContent = "The test stopped because of an error. " + messageOf(error);
+      } finally {
+        if (runId === currentRun) {
+          button.disabled = false;
+          button.textContent = "Re-test";
+          $("results").setAttribute("aria-busy", "false");
+        }
+      }
+    }
+
+    $("retest").addEventListener("click", () => {
+      void startRun();
+    });
+
+    void startRun();
+  </script>
+</body>
+</html>
